@@ -58,9 +58,6 @@ function App() {
           if (previousUrl) {
             URL.revokeObjectURL(previousUrl)
           }
-
-          setImage(loadedImage)
-          setError(null)
         } catch {
           if (isActive && currentVersion === pasteVersion) {
             setError('The image could not be loaded. Please try again.')
