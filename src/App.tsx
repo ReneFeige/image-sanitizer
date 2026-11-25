@@ -9,6 +9,7 @@ function App() {
   useEffect(() => {
     let isActive = true
     let pasteVersion = 0
+    let activeUrl: string | null = null
 
     const handlePaste = async (event: ClipboardEvent) => {
       const target = event.target
@@ -48,6 +49,16 @@ function App() {
             return
           }
 
+          const previousUrl = activeUrl
+
+          activeUrl = loadedImage.url
+          setImage(loadedImage)
+          setError(null)
+
+          if (previousUrl) {
+            URL.revokeObjectURL(previousUrl)
+          }
+
           setImage(loadedImage)
           setError(null)
         } catch {
@@ -65,20 +76,13 @@ function App() {
     return () => {
       isActive = false
       window.removeEventListener('paste', handlePaste)
+
+      if (activeUrl) {
+        URL.revokeObjectURL(activeUrl)
+        activeUrl = null
+      }
     }
   }, [])
-
-  useEffect(() => {
-    if (!image) {
-      return
-    }
-
-    const url = image.url
-
-    return () => {
-      URL.revokeObjectURL(url)
-    }
-  }, [image])
 
   return (
     <main>
