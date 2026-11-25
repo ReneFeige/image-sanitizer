@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { ImagePreview } from './components/ImagePreview'
 import { loadImage, type LoadedImage } from './utils/loadImage'
+import { ImageEditor } from './components/ImageEditor'
 
 function App() {
   const [image, setImage] = useState<LoadedImage | null>(null)
@@ -89,7 +89,7 @@ function App() {
       {error && <p role="alert">{error}</p>}
 
       {image ? (
-        <ImagePreview src={image.url} alt="Image preview" />
+        <ImageEditor key={image.url} image={image} />
       ) : (
         <p>Paste a screenshot with Ctrl + V to get started.</p>
       )}
