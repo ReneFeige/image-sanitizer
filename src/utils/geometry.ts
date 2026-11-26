@@ -10,6 +10,10 @@ export type Size = {
 
 export type Rectangle = Point & Size
 
+function isValidPoint(point: Point): boolean {
+  return Number.isFinite(point.x) && Number.isFinite(point.y)
+}
+
 function isValidSize(size: Size): boolean {
   return (
     Number.isFinite(size.width) &&
@@ -24,6 +28,10 @@ export function toImagePoint(
   displayedSize: Size,
   imageSize: Size,
 ): Point {
+  if (!isValidPoint(point)) {
+    throw new Error('Invalid point')
+  }
+
   if (!isValidSize(displayedSize)) {
     throw new Error('Invalid displayed size')
   }
@@ -38,5 +46,20 @@ export function toImagePoint(
   return {
     x: point.x * scaleX,
     y: point.y * scaleY,
+  }
+}
+
+export function clampPoint(point: Point, imageSize: Size): Point {
+  if (!isValidPoint(point)) {
+    throw new Error('Invalid point')
+  }
+
+  if (!isValidSize(imageSize)) {
+    throw new Error('Invalid image size')
+  }
+
+  return {
+    x: Math.max(0, Math.min(imageSize.width, point.x)),
+    y: Math.max(0, Math.min(imageSize.height, point.y)),
   }
 }
