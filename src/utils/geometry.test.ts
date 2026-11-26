@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clampPoint, toImagePoint } from './geometry'
+import { clampPoint, createRectangle, toImagePoint } from './geometry'
 
 const originalSize = { width: 1920, height: 1080 }
 const halfSize = { width: 960, height: 540 }
@@ -216,5 +216,139 @@ describe('clampPoint', () => {
       // Act & Assert
       expect(() => clampPoint(point, originalSize)).toThrow('Invalid point')
     })
+  })
+})
+
+describe('createRectangle', () => {
+  describe('rectangle creation', () => {
+    const expectedRectangle = {
+      x: 100,
+      y: 200,
+      width: 300,
+      height: 150,
+    }
+
+    it.each([
+      {
+        name: 'creates a rectangle when dragging down-right',
+        startPoint: { x: 100, y: 200 },
+        endPoint: { x: 400, y: 350 },
+        expected: expectedRectangle,
+      },
+      {
+        name: 'creates a rectangle when dragging down-left',
+        startPoint: { x: 400, y: 200 },
+        endPoint: { x: 100, y: 350 },
+        expected: expectedRectangle,
+      },
+      {
+        name: 'creates a rectangle when dragging up-right',
+        startPoint: { x: 100, y: 350 },
+        endPoint: { x: 400, y: 200 },
+        expected: expectedRectangle,
+      },
+      {
+        name: 'creates a rectangle when dragging up-left',
+        startPoint: { x: 400, y: 350 },
+        endPoint: { x: 100, y: 200 },
+        expected: expectedRectangle,
+      },
+      {
+        name: 'creates a zero-sized rectangle from identical points',
+        startPoint: { x: 100, y: 200 },
+        endPoint: { x: 100, y: 200 },
+        expected: {
+          x: 100,
+          y: 200,
+          width: 0,
+          height: 0,
+        },
+      },
+      {
+        name: 'creates a rectangle with zero height',
+        startPoint: { x: 100, y: 200 },
+        endPoint: { x: 400, y: 200 },
+        expected: {
+          x: 100,
+          y: 200,
+          width: 300,
+          height: 0,
+        },
+      },
+      {
+        name: 'creates a rectangle with zero width',
+        startPoint: { x: 100, y: 200 },
+        endPoint: { x: 100, y: 350 },
+        expected: {
+          x: 100,
+          y: 200,
+          width: 0,
+          height: 150,
+        },
+      },
+      {
+        name: 'preserves fractional coordinates and dimensions',
+        startPoint: { x: 10.5, y: 20.25 },
+        endPoint: { x: 30.75, y: 40.5 },
+        expected: {
+          x: 10.5,
+          y: 20.25,
+          width: 20.25,
+          height: 20.25,
+        },
+      },
+      {
+        name: 'handles negative coordinates',
+        startPoint: { x: -100, y: -50 },
+        endPoint: { x: 100, y: 50 },
+        expected: {
+          x: -100,
+          y: -50,
+          width: 200,
+          height: 100,
+        },
+      },
+    ])('$name', ({ startPoint, endPoint, expected }) => {
+      // Act
+      const result = createRectangle(startPoint, endPoint)
+
+      // Assert
+      expect(result).toEqual(expected)
+    })
+  })
+
+  describe('point validation', () => {
+    it.each(invalidPoints)('rejects start point with $name', ({ x, y }) => {
+      // Arrange
+      const startPoint = { x, y }
+
+      // Act & Assert
+      expect(() => createRectangle(startPoint, defaultPoint)).toThrow(
+        'Invalid point',
+      )
+    })
+
+    it.each(invalidPoints)('rejects end point with $name', ({ x, y }) => {
+      // Arrange
+      const endPoint = { x, y }
+
+      // Act & Assert
+      expect(() => createRectangle(defaultPoint, endPoint)).toThrow(
+        'Invalid point',
+      )
+    })
+  })
+
+  it('does not mutate the input points', () => {
+    // Arrange
+    const startPoint = { x: 400, y: 350 }
+    const endPoint = { x: 100, y: 200 }
+
+    // Act
+    createRectangle(startPoint, endPoint)
+
+    // Assert
+    expect(startPoint).toEqual({ x: 400, y: 350 })
+    expect(endPoint).toEqual({ x: 100, y: 200 })
   })
 })

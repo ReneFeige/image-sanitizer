@@ -63,3 +63,21 @@ export function clampPoint(point: Point, imageSize: Size): Point {
     y: Math.max(0, Math.min(imageSize.height, point.y)),
   }
 }
+
+export function createRectangle(startPoint: Point, endPoint: Point): Rectangle {
+  if (!isValidPoint(startPoint) || !isValidPoint(endPoint)) {
+    throw new Error('Invalid point')
+  }
+
+  const minX = Math.min(startPoint.x, endPoint.x)
+  const minY = Math.min(startPoint.y, endPoint.y)
+  const maxX = Math.max(startPoint.x, endPoint.x)
+  const maxY = Math.max(startPoint.y, endPoint.y)
+
+  return {
+    x: minX,
+    y: minY,
+    width: maxX - minX,
+    height: maxY - minY,
+  }
+}
