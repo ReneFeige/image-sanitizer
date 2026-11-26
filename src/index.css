@@ -24,5 +24,12 @@ body {
 .redaction-overlay {
   position: absolute;
   inset: 0;
-  background-color: rgb(255 0 0 / 20%);
+  cursor: crosshair;
+  user-select: none;
+}
+
+.redaction-rectangle {
+  position: absolute;
+  background-color: black;
+  pointer-events: none;
 }

@@ -10,7 +10,12 @@ export function ImageEditor({ image }: ImageEditorProps) {
   return (
     <div className="image-editor">
       <ImagePreview src={image.url} alt="Image preview" />
-      <RedactionOverlay />
+      <RedactionOverlay
+        imageSize={{
+          width: image.width,
+          height: image.height,
+        }}
+      />
     </div>
   )
 }
