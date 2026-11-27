@@ -81,3 +81,46 @@ export function createRectangle(startPoint: Point, endPoint: Point): Rectangle {
     height: maxY - minY,
   }
 }
+
+export function moveRectangle(
+  rectangle: Rectangle,
+  delta: Point,
+  imageSize: Size,
+): Rectangle {
+  if (!isValidPoint(rectangle) || !isValidSize(rectangle)) {
+    throw new Error('Invalid rectangle')
+  }
+
+  if (!isValidPoint(delta)) {
+    throw new Error('Invalid delta')
+  }
+
+  if (!isValidSize(imageSize)) {
+    throw new Error('Invalid image size')
+  }
+
+  if (
+    rectangle.width > imageSize.width ||
+    rectangle.height > imageSize.height
+  ) {
+    throw new Error('Rectangle exceeds image dimensions')
+  }
+
+  const desiredX = rectangle.x + delta.x
+  const desiredY = rectangle.y + delta.y
+
+  const minX = 0
+  const minY = 0
+
+  const maxX = imageSize.width - rectangle.width
+  const maxY = imageSize.height - rectangle.height
+
+  const clampedX = Math.max(minX, Math.min(maxX, desiredX))
+  const clampedY = Math.max(minY, Math.min(maxY, desiredY))
+
+  return {
+    ...rectangle,
+    x: clampedX,
+    y: clampedY,
+  }
+}

@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { clampPoint, createRectangle, toImagePoint } from './geometry'
+import {
+  clampPoint,
+  createRectangle,
+  moveRectangle,
+  toImagePoint,
+} from './geometry'
 
 const originalSize = { width: 1920, height: 1080 }
 const halfSize = { width: 960, height: 540 }
@@ -350,5 +355,310 @@ describe('createRectangle', () => {
     // Assert
     expect(startPoint).toEqual({ x: 400, y: 350 })
     expect(endPoint).toEqual({ x: 100, y: 200 })
+  })
+})
+
+describe('moveRectangle', () => {
+  const rectangle = {
+    x: 100,
+    y: 200,
+    width: 300,
+    height: 150,
+  }
+
+  describe('movement', () => {
+    it.each([
+      {
+        name: 'moves the rectangle to the right',
+        delta: { x: 50, y: 0 },
+        expected: { x: 150, y: 200, width: 300, height: 150 },
+      },
+      {
+        name: 'moves the rectangle to the left',
+        delta: { x: -50, y: 0 },
+        expected: { x: 50, y: 200, width: 300, height: 150 },
+      },
+      {
+        name: 'moves the rectangle down',
+        delta: { x: 0, y: 50 },
+        expected: { x: 100, y: 250, width: 300, height: 150 },
+      },
+      {
+        name: 'moves the rectangle up',
+        delta: { x: 0, y: -50 },
+        expected: { x: 100, y: 150, width: 300, height: 150 },
+      },
+      {
+        name: 'moves the rectangle diagonally',
+        delta: { x: 50, y: -50 },
+        expected: { x: 150, y: 150, width: 300, height: 150 },
+      },
+      {
+        name: 'does not move the rectangle when delta is zero',
+        delta: { x: 0, y: 0 },
+        expected: { x: 100, y: 200, width: 300, height: 150 },
+      },
+      {
+        name: 'preserves fractional coordinates',
+        delta: { x: 10.5, y: -20.25 },
+        expected: { x: 110.5, y: 179.75, width: 300, height: 150 },
+      },
+    ])('$name', ({ delta, expected }) => {
+      // Act
+      const result = moveRectangle(rectangle, delta, originalSize)
+
+      // Assert
+      expect(result).toEqual(expected)
+    })
+  })
+
+  describe('boundary clamping', () => {
+    it.each([
+      {
+        name: 'clamps the rectangle to the left boundary',
+        delta: { x: -200, y: 0 },
+        expected: { x: 0, y: 200, width: 300, height: 150 },
+      },
+      {
+        name: 'clamps the rectangle to the top boundary',
+        delta: { x: 0, y: -300 },
+        expected: { x: 100, y: 0, width: 300, height: 150 },
+      },
+      {
+        name: 'clamps the rectangle to the right boundary',
+        delta: { x: 2000, y: 0 },
+        expected: { x: 1620, y: 200, width: 300, height: 150 },
+      },
+      {
+        name: 'clamps the rectangle to the bottom boundary',
+        delta: { x: 0, y: 1000 },
+        expected: { x: 100, y: 930, width: 300, height: 150 },
+      },
+      {
+        name: 'clamps the rectangle to the top-left corner',
+        delta: { x: -200, y: -300 },
+        expected: { x: 0, y: 0, width: 300, height: 150 },
+      },
+      {
+        name: 'clamps the rectangle to the bottom-right corner',
+        delta: { x: 2000, y: 1000 },
+        expected: { x: 1620, y: 930, width: 300, height: 150 },
+      },
+      {
+        name: 'allows the rectangle to reach the exact right boundary',
+        delta: { x: 1520, y: 0 },
+        expected: { x: 1620, y: 200, width: 300, height: 150 },
+      },
+      {
+        name: 'allows the rectangle to reach the exact bottom boundary',
+        delta: { x: 0, y: 730 },
+        expected: { x: 100, y: 930, width: 300, height: 150 },
+      },
+    ])('$name', ({ delta, expected }) => {
+      // Act
+      const result = moveRectangle(rectangle, delta, originalSize)
+
+      // Assert
+      expect(result).toEqual(expected)
+    })
+
+    it('corrects a rectangle positioned outside the image', () => {
+      // Arrange
+      const outsideRectangle = {
+        ...rectangle,
+        x: -100,
+        y: 1000,
+      }
+
+      const delta = { x: 0, y: 0 }
+
+      // Act
+      const result = moveRectangle(outsideRectangle, delta, originalSize)
+
+      // Assert
+      expect(result).toEqual({
+        x: 0,
+        y: 930,
+        width: 300,
+        height: 150,
+      })
+    })
+  })
+
+  describe('special rectangle dimensions', () => {
+    it.each([
+      {
+        name: 'allows vertical movement of a full-width rectangle',
+        input: { x: 0, y: 200, width: 1920, height: 150 },
+        expected: { x: 0, y: 250, width: 1920, height: 150 },
+      },
+      {
+        name: 'allows horizontal movement of a full-height rectangle',
+        input: { x: 100, y: 0, width: 300, height: 1080 },
+        expected: { x: 150, y: 0, width: 300, height: 1080 },
+      },
+      {
+        name: 'prevents movement of a full-image rectangle',
+        input: { x: 0, y: 0, width: 1920, height: 1080 },
+        expected: { x: 0, y: 0, width: 1920, height: 1080 },
+      },
+    ])('$name', ({ input, expected }) => {
+      // Arrange
+      const delta = { x: 50, y: 50 }
+
+      // Act
+      const result = moveRectangle(input, delta, originalSize)
+
+      // Assert
+      expect(result).toEqual(expected)
+    })
+
+    it('preserves fractional rectangle dimensions', () => {
+      // Arrange
+      const fractionalRectangle = {
+        x: 100.25,
+        y: 200.5,
+        width: 300.5,
+        height: 150.25,
+      }
+
+      const delta = { x: 10.5, y: -20.25 }
+
+      // Act
+      const result = moveRectangle(fractionalRectangle, delta, originalSize)
+
+      // Assert
+      expect(result).toEqual({
+        x: 110.75,
+        y: 180.25,
+        width: 300.5,
+        height: 150.25,
+      })
+    })
+  })
+
+  describe('validation', () => {
+    const delta = { x: 10, y: 10 }
+
+    it.each(invalidPoints)('rejects delta with $name', ({ x, y }) => {
+      // Arrange
+      const invalidDelta = { x, y }
+
+      // Act & Assert
+      expect(() =>
+        moveRectangle(rectangle, invalidDelta, originalSize),
+      ).toThrow('Invalid delta')
+    })
+
+    it.each(invalidSizes)(
+      'rejects image size with $name',
+      ({ width, height }) => {
+        // Arrange
+        const invalidImageSize = { width, height }
+
+        // Act & Assert
+        expect(() => moveRectangle(rectangle, delta, invalidImageSize)).toThrow(
+          'Invalid image size',
+        )
+      },
+    )
+
+    it.each(invalidPoints)(
+      'rejects rectangle position with $name',
+      ({ x, y }) => {
+        // Arrange
+        const invalidRectangle = {
+          ...rectangle,
+          x,
+          y,
+        }
+
+        // Act & Assert
+        expect(() =>
+          moveRectangle(invalidRectangle, delta, originalSize),
+        ).toThrow('Invalid rectangle')
+      },
+    )
+
+    it.each(invalidSizes)(
+      'rejects rectangle size with $name',
+      ({ width, height }) => {
+        // Arrange
+        const invalidRectangle = {
+          ...rectangle,
+          width,
+          height,
+        }
+
+        // Act & Assert
+        expect(() =>
+          moveRectangle(invalidRectangle, delta, originalSize),
+        ).toThrow('Invalid rectangle')
+      },
+    )
+
+    it.each([
+      {
+        name: 'width exceeding the image width',
+        width: 1921,
+        height: 150,
+      },
+      {
+        name: 'height exceeding the image height',
+        width: 300,
+        height: 1081,
+      },
+      {
+        name: 'both dimensions exceeding the image dimensions',
+        width: 1921,
+        height: 1081,
+      },
+    ])('rejects rectangle with $name', ({ width, height }) => {
+      // Arrange
+      const oversizedRectangle = {
+        ...rectangle,
+        width,
+        height,
+      }
+
+      // Act & Assert
+      expect(() =>
+        moveRectangle(oversizedRectangle, delta, originalSize),
+      ).toThrow('Rectangle exceeds image dimensions')
+    })
+  })
+
+  describe('immutability', () => {
+    it('returns a new rectangle without modifying the original', () => {
+      // Arrange
+      const originalRectangle = {
+        x: 100,
+        y: 200,
+        width: 300,
+        height: 150,
+      }
+
+      const delta = { x: 50, y: -50 }
+
+      // Act
+      const result = moveRectangle(originalRectangle, delta, originalSize)
+
+      // Assert
+      expect(originalRectangle).toEqual({
+        x: 100,
+        y: 200,
+        width: 300,
+        height: 150,
+      })
+
+      expect(result).toEqual({
+        x: 150,
+        y: 150,
+        width: 300,
+        height: 150,
+      })
+
+      expect(result).not.toBe(originalRectangle)
+    })
   })
 })
