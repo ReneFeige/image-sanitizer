@@ -50,16 +50,22 @@ export function RedactionOverlay({ imageSize }: RedactionOverlayProps) {
       return
     }
 
-    const point = getImagePoint(event)
+    try {
+      const point = getImagePoint(event)
 
-    event.currentTarget.setPointerCapture(event.pointerId)
+      event.currentTarget.setPointerCapture(event.pointerId)
 
-    drawingSessionRef.current = {
-      pointerId: event.pointerId,
-      startPoint: point,
+      drawingSessionRef.current = {
+        pointerId: event.pointerId,
+        startPoint: point,
+      }
+
+      setDraftRectangle(createRectangle(point, point))
+    } catch (error) {
+      resetDrawingSession(event)
+
+      console.error('Failed to start drawing session', error)
     }
-
-    setDraftRectangle(createRectangle(point, point))
   }
 
   function handlePointerMove(event: PointerEvent<HTMLDivElement>) {
@@ -73,14 +79,21 @@ export function RedactionOverlay({ imageSize }: RedactionOverlayProps) {
       return
     }
 
-    // Check if the primary button is still pressed, regardless of other buttons.
+    // Abort drawing if the primary button is no longer pressed.
     if ((event.buttons & 1) === 0) {
+      resetDrawingSession(event)
       return
     }
 
-    const point = getImagePoint(event)
+    try {
+      const point = getImagePoint(event)
 
-    setDraftRectangle(createRectangle(session.startPoint, point))
+      setDraftRectangle(createRectangle(session.startPoint, point))
+    } catch (error) {
+      resetDrawingSession(event)
+
+      console.error('Failed to update draft rectangle', error)
+    }
   }
 
   function handlePointerUp(event: PointerEvent<HTMLDivElement>) {
@@ -90,18 +103,48 @@ export function RedactionOverlay({ imageSize }: RedactionOverlayProps) {
       return
     }
 
-    const point = getImagePoint(event)
+    try {
+      // Only finalize on a primary button release.
+      if (event.button !== 0) {
+        return
+      }
 
-    const rectangle = createRectangle(session.startPoint, point)
+      const point = getImagePoint(event)
 
+      const rectangle = createRectangle(session.startPoint, point)
+
+      if (rectangle.width === 0 || rectangle.height === 0) {
+        console.log('Ignoring zero-area rectangle')
+        return
+      }
+
+      console.log('Finished rectangle', rectangle)
+    } catch (error) {
+      console.error('Failed to finish rectangle', error)
+    } finally {
+      resetDrawingSession(event)
+    }
+  }
+
+  function resetDrawingSession(event: PointerEvent<HTMLDivElement>): void {
     drawingSessionRef.current = null
     setDraftRectangle(null)
 
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId)
     }
+  }
 
-    console.log('Finished rectangle', rectangle)
+  function handlePointerAbort(event: PointerEvent<HTMLDivElement>) {
+    const session = drawingSessionRef.current
+
+    if (!session || session.pointerId !== event.pointerId) {
+      return
+    }
+
+    resetDrawingSession(event)
+
+    console.log(`Pointer aborted (${event.type})`, event.pointerId)
   }
 
   return (
@@ -110,6 +153,8 @@ export function RedactionOverlay({ imageSize }: RedactionOverlayProps) {
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
+      onPointerCancel={handlePointerAbort}
+      onLostPointerCapture={handlePointerAbort}
     >
       {draftRectangle && (
         <div
