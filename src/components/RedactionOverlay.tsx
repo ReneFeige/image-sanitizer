@@ -7,9 +7,13 @@ import {
   type Rectangle,
   type Size,
 } from '../utils/geometry'
+import { RedactionRectangle } from './RedactionRectangle'
+import type { Redaction } from '../types/redaction'
 
 type RedactionOverlayProps = {
   imageSize: Size
+  redactions: Redaction[]
+  onRectangleComplete: (rectangle: Rectangle) => void
 }
 
 type DrawingSession = {
@@ -17,7 +21,11 @@ type DrawingSession = {
   startPoint: Point
 }
 
-export function RedactionOverlay({ imageSize }: RedactionOverlayProps) {
+export function RedactionOverlay({
+  imageSize,
+  redactions,
+  onRectangleComplete,
+}: RedactionOverlayProps) {
   const drawingSessionRef = useRef<DrawingSession | null>(null)
 
   const [draftRectangle, setDraftRectangle] = useState<Rectangle | null>(null)
@@ -118,7 +126,7 @@ export function RedactionOverlay({ imageSize }: RedactionOverlayProps) {
         return
       }
 
-      console.log('Finished rectangle', rectangle)
+      onRectangleComplete(rectangle)
     } catch (error) {
       console.error('Failed to finish rectangle', error)
     } finally {
@@ -156,16 +164,16 @@ export function RedactionOverlay({ imageSize }: RedactionOverlayProps) {
       onPointerCancel={handlePointerAbort}
       onLostPointerCapture={handlePointerAbort}
     >
-      {draftRectangle && (
-        <div
-          className="redaction-rectangle"
-          style={{
-            left: `${(draftRectangle.x / imageSize.width) * 100}%`,
-            top: `${(draftRectangle.y / imageSize.height) * 100}%`,
-            width: `${(draftRectangle.width / imageSize.width) * 100}%`,
-            height: `${(draftRectangle.height / imageSize.height) * 100}%`,
-          }}
+      {redactions.map((redaction) => (
+        <RedactionRectangle
+          key={redaction.id}
+          rectangle={redaction}
+          imageSize={imageSize}
         />
+      ))}
+
+      {draftRectangle && (
+        <RedactionRectangle rectangle={draftRectangle} imageSize={imageSize} />
       )}
     </div>
   )
