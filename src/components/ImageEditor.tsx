@@ -18,9 +18,17 @@ export function ImageEditor({ image }: ImageEditorProps) {
       ...rectangle,
     }
 
-    setRedactions((previousRedactions) => {
-      return [...previousRedactions, redaction]
-    })
+    setRedactions((previousRedactions) => [...previousRedactions, redaction])
+  }
+
+  function handleRedactionMove(updatedRedaction: Redaction): void {
+    setRedactions((previousRedactions) =>
+      previousRedactions.map((previousRedaction) =>
+        previousRedaction.id === updatedRedaction.id
+          ? updatedRedaction
+          : previousRedaction,
+      ),
+    )
   }
 
   return (
@@ -33,6 +41,7 @@ export function ImageEditor({ image }: ImageEditorProps) {
         }}
         redactions={redactions}
         onRectangleComplete={handleRectangleComplete}
+        onRedactionMove={handleRedactionMove}
       />
     </div>
   )
