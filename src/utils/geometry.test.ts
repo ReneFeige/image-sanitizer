@@ -4,6 +4,7 @@ import {
   createRectangle,
   moveRectangle,
   toImagePoint,
+  isPointInRectangle,
 } from './geometry'
 
 const originalSize = { width: 1920, height: 1080 }
@@ -659,6 +660,261 @@ describe('moveRectangle', () => {
       })
 
       expect(result).not.toBe(originalRectangle)
+    })
+  })
+
+  describe('isPointInRectangle', () => {
+    const rectangle = {
+      x: 100,
+      y: 200,
+      width: 300,
+      height: 150,
+    }
+
+    describe('point containment', () => {
+      it.each([
+        {
+          name: 'returns true for a point inside the rectangle',
+          point: { x: 250, y: 275 },
+          expected: true,
+        },
+        {
+          name: 'returns true for a point on the left boundary',
+          point: { x: 100, y: 275 },
+          expected: true,
+        },
+        {
+          name: 'returns true for a point on the right boundary',
+          point: { x: 400, y: 275 },
+          expected: true,
+        },
+        {
+          name: 'returns true for a point on the top boundary',
+          point: { x: 250, y: 200 },
+          expected: true,
+        },
+        {
+          name: 'returns true for a point on the bottom boundary',
+          point: { x: 250, y: 350 },
+          expected: true,
+        },
+        {
+          name: 'returns true for a point on the top-left corner',
+          point: { x: 100, y: 200 },
+          expected: true,
+        },
+        {
+          name: 'returns true for a point on the top-right corner',
+          point: { x: 400, y: 200 },
+          expected: true,
+        },
+        {
+          name: 'returns true for a point on the bottom-left corner',
+          point: { x: 100, y: 350 },
+          expected: true,
+        },
+        {
+          name: 'returns true for a point on the bottom-right corner',
+          point: { x: 400, y: 350 },
+          expected: true,
+        },
+        {
+          name: 'returns false for a point outside the left boundary',
+          point: { x: 99, y: 275 },
+          expected: false,
+        },
+        {
+          name: 'returns false for a point outside the right boundary',
+          point: { x: 401, y: 275 },
+          expected: false,
+        },
+        {
+          name: 'returns false for a point outside the top boundary',
+          point: { x: 250, y: 199 },
+          expected: false,
+        },
+        {
+          name: 'returns false for a point outside the bottom boundary',
+          point: { x: 250, y: 351 },
+          expected: false,
+        },
+        {
+          name: 'returns false for a point outside the top-left corner',
+          point: { x: 99, y: 199 },
+          expected: false,
+        },
+        {
+          name: 'returns false for a point outside the top-right corner',
+          point: { x: 401, y: 199 },
+          expected: false,
+        },
+        {
+          name: 'returns false for a point outside the bottom-left corner',
+          point: { x: 99, y: 351 },
+          expected: false,
+        },
+        {
+          name: 'returns false for a point outside the bottom-right corner',
+          point: { x: 401, y: 351 },
+          expected: false,
+        },
+      ])('$name', ({ point, expected }) => {
+        // Act
+        const result = isPointInRectangle(point, rectangle)
+
+        // Assert
+        expect(result).toBe(expected)
+      })
+    })
+
+    describe('special coordinates', () => {
+      it.each([
+        {
+          name: 'returns true for a fractional point inside the rectangle',
+          inputRectangle: rectangle,
+          point: { x: 100.25, y: 200.5 },
+          expected: true,
+        },
+        {
+          name: 'returns false for a fractional point outside the rectangle',
+          inputRectangle: rectangle,
+          point: { x: 99.99, y: 275 },
+          expected: false,
+        },
+        {
+          name: 'includes the boundary of a fractional rectangle',
+          inputRectangle: {
+            x: 100.5,
+            y: 200.25,
+            width: 300.25,
+            height: 150.5,
+          },
+          point: { x: 400.75, y: 350.75 },
+          expected: true,
+        },
+        {
+          name: 'excludes a point outside a fractional rectangle',
+          inputRectangle: {
+            x: 100.5,
+            y: 200.25,
+            width: 300.25,
+            height: 150.5,
+          },
+          point: { x: 400.76, y: 350.75 },
+          expected: false,
+        },
+        {
+          name: 'returns true for a negative point inside the rectangle',
+          inputRectangle: {
+            x: -100,
+            y: -200,
+            width: 300,
+            height: 150,
+          },
+          point: { x: -50, y: -100 },
+          expected: true,
+        },
+        {
+          name: 'returns false for a negative point outside the rectangle',
+          inputRectangle: {
+            x: -100,
+            y: -200,
+            width: 300,
+            height: 150,
+          },
+          point: { x: -101, y: -100 },
+          expected: false,
+        },
+      ])('$name', ({ inputRectangle, point, expected }) => {
+        // Act
+        const result = isPointInRectangle(point, inputRectangle)
+
+        // Assert
+        expect(result).toBe(expected)
+      })
+    })
+
+    describe('validation', () => {
+      const point = { x: 250, y: 275 }
+
+      it.each(invalidPoints)('rejects point with $name', ({ x, y }) => {
+        // Arrange
+        const invalidPoint = { x, y }
+
+        // Act & Assert
+        expect(() => isPointInRectangle(invalidPoint, rectangle)).toThrow(
+          'Invalid point',
+        )
+      })
+
+      it.each(invalidPoints)(
+        'rejects rectangle position with $name',
+        ({ x, y }) => {
+          // Arrange
+          const invalidRectangle = {
+            ...rectangle,
+            x,
+            y,
+          }
+
+          // Act & Assert
+          expect(() => isPointInRectangle(point, invalidRectangle)).toThrow(
+            'Invalid rectangle',
+          )
+        },
+      )
+
+      it.each(invalidSizes)(
+        'rejects rectangle size with $name',
+        ({ width, height }) => {
+          // Arrange
+          const invalidRectangle = {
+            ...rectangle,
+            width,
+            height,
+          }
+
+          // Act & Assert
+          expect(() => isPointInRectangle(point, invalidRectangle)).toThrow(
+            'Invalid rectangle',
+          )
+        },
+      )
+    })
+
+    describe('immutability', () => {
+      it('does not modify the original point or rectangle', () => {
+        // Arrange
+        const originalPoint = {
+          x: 250,
+          y: 275,
+        }
+
+        const originalRectangle = {
+          x: 100,
+          y: 200,
+          width: 300,
+          height: 150,
+        }
+
+        // Act
+        const result = isPointInRectangle(originalPoint, originalRectangle)
+
+        // Assert
+        expect(result).toBe(true)
+
+        expect(originalPoint).toEqual({
+          x: 250,
+          y: 275,
+        })
+
+        expect(originalRectangle).toEqual({
+          x: 100,
+          y: 200,
+          width: 300,
+          height: 150,
+        })
+      })
     })
   })
 })

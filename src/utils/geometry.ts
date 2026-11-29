@@ -124,3 +124,23 @@ export function moveRectangle(
     y: clampedY,
   }
 }
+
+export function isPointInRectangle(
+  point: Point,
+  rectangle: Rectangle,
+): boolean {
+  if (!isValidPoint(point)) {
+    throw new Error('Invalid point')
+  }
+
+  if (!isValidPoint(rectangle) || !isValidSize(rectangle)) {
+    throw new Error('Invalid rectangle')
+  }
+
+  return (
+    point.x >= rectangle.x &&
+    point.x <= rectangle.x + rectangle.width &&
+    point.y >= rectangle.y &&
+    point.y <= rectangle.y + rectangle.height
+  )
+}
