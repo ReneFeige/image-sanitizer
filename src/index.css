@@ -9,8 +9,31 @@ body {
   margin: 0;
 }
 
+.image-editor {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+}
+
 .image-preview {
   display: block;
   max-width: 100%;
   height: auto;
+}
+
+.redaction-overlay {
+  position: absolute;
+  inset: 0;
+  cursor: crosshair;
+  user-select: none;
+}
+
+.redaction-rectangle {
+  position: absolute;
+  background-color: black;
+  pointer-events: none;
+}
+
+.redaction-rectangle--selected {
+  outline: 2px solid #2563eb;
 }
