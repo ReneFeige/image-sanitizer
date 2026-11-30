@@ -15,8 +15,11 @@ import type { Redaction } from '../types/redaction'
 type RedactionOverlayProps = {
   imageSize: Size
   redactions: Redaction[]
+  selectedRedactionId: string | null
   onRectangleComplete: (rectangle: Rectangle) => void
   onRedactionMove: (redaction: Redaction) => void
+  onRedactionSelect: (redactionId: string | null) => void
+  onInteractionChange: (isActive: boolean) => void
 }
 
 type DrawingSession = {
@@ -41,6 +44,9 @@ export function RedactionOverlay({
   redactions,
   onRectangleComplete,
   onRedactionMove,
+  selectedRedactionId,
+  onRedactionSelect,
+  onInteractionChange,
 }: RedactionOverlayProps) {
   const interactionSessionRef = useRef<InteractionSession | null>(null)
 
@@ -81,6 +87,8 @@ export function RedactionOverlay({
 
       event.currentTarget.setPointerCapture(event.pointerId)
 
+      onRedactionSelect(hitRedaction ? hitRedaction.id : null)
+
       if (hitRedaction) {
         interactionSessionRef.current = {
           type: 'moving',
@@ -101,6 +109,8 @@ export function RedactionOverlay({
         setCursor('crosshair')
         setDraftRectangle(createRectangle(point, point))
       }
+
+      onInteractionChange(true)
     } catch (error) {
       resetInteractionSession(event)
 
@@ -217,6 +227,7 @@ export function RedactionOverlay({
     setDraftRectangle(null)
     setMovingRedaction(null)
     setCursor(nextCursor)
+    onInteractionChange(false)
 
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId)
@@ -292,11 +303,16 @@ export function RedactionOverlay({
             movingRedaction?.id === redaction.id ? movingRedaction : redaction
           }
           imageSize={imageSize}
+          isSelected={selectedRedactionId === redaction.id}
         />
       ))}
 
       {draftRectangle && (
-        <RedactionRectangle rectangle={draftRectangle} imageSize={imageSize} />
+        <RedactionRectangle
+          rectangle={draftRectangle}
+          imageSize={imageSize}
+          isSelected={true}
+        />
       )}
     </div>
   )

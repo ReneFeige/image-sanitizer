@@ -33,3 +33,7 @@ body {
   background-color: black;
   pointer-events: none;
 }
+
+.redaction-rectangle--selected {
+  outline: 2px solid #2563eb;
+}
