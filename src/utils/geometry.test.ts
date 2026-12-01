@@ -5,6 +5,8 @@ import {
   moveRectangle,
   toImagePoint,
   isPointInRectangle,
+  toPixelRectangle,
+  type Rectangle,
 } from './geometry'
 
 const originalSize = { width: 1920, height: 1080 }
@@ -916,5 +918,168 @@ describe('moveRectangle', () => {
         })
       })
     })
+  })
+})
+
+describe('toPixelRectangle', () => {
+  it.each([
+    {
+      name: 'integer coordinates and dimensions',
+      rectangle: { x: 10, y: 20, width: 30, height: 40 },
+      expected: { x: 10, y: 20, width: 30, height: 40 },
+    },
+    {
+      name: 'rectangle at the origin',
+      rectangle: { x: 0, y: 0, width: 10, height: 20 },
+      expected: { x: 0, y: 0, width: 10, height: 20 },
+    },
+    {
+      name: 'fractional coordinates',
+      rectangle: { x: 1.4, y: 2.6, width: 3, height: 4 },
+      expected: { x: 1, y: 2, width: 4, height: 5 },
+    },
+    {
+      name: 'fractional dimensions',
+      rectangle: { x: 1, y: 2, width: 3.4, height: 4.6 },
+      expected: { x: 1, y: 2, width: 4, height: 5 },
+    },
+    {
+      name: 'fractional coordinates and dimensions',
+      rectangle: { x: 1.4, y: 1.6, width: 3.2, height: 2.8 },
+      expected: { x: 1, y: 1, width: 4, height: 4 },
+    },
+    {
+      name: 'integer right and bottom boundaries',
+      rectangle: { x: 1.5, y: 2.5, width: 3.5, height: 4.5 },
+      expected: { x: 1, y: 2, width: 4, height: 5 },
+    },
+    {
+      name: 'small rectangle within a single pixel',
+      rectangle: { x: 1.2, y: 2.2, width: 0.1, height: 0.1 },
+      expected: { x: 1, y: 2, width: 1, height: 1 },
+    },
+    {
+      name: 'small rectangle crossing pixel boundaries',
+      rectangle: { x: 1.9, y: 2.9, width: 0.2, height: 0.2 },
+      expected: { x: 1, y: 2, width: 2, height: 2 },
+    },
+    {
+      name: 'negative coordinates',
+      rectangle: { x: -2.2, y: -1.6, width: 3.6, height: 2.4 },
+      expected: { x: -3, y: -2, width: 5, height: 3 },
+    },
+    {
+      name: 'rectangle entirely within negative coordinates',
+      rectangle: { x: -5.5, y: -6.5, width: 2, height: 3 },
+      expected: { x: -6, y: -7, width: 3, height: 4 },
+    },
+  ])('rounds outward for $name', ({ rectangle, expected }) => {
+    // Act
+    const result = toPixelRectangle(rectangle)
+
+    // Assert
+    expect(result).toEqual(expected)
+  })
+
+  it.each(invalidPoints)('throws for invalid coordinates: %o', (point) => {
+    // Arrange
+    const rectangle: Rectangle = {
+      ...point,
+      width: 10,
+      height: 20,
+    }
+
+    // Act & Assert
+    expect(() => toPixelRectangle(rectangle)).toThrow('Invalid rectangle')
+  })
+
+  it.each(invalidSizes)('throws for invalid dimensions: %o', (size) => {
+    // Arrange
+    const rectangle: Rectangle = {
+      x: 10,
+      y: 20,
+      ...size,
+    }
+
+    // Act & Assert
+    expect(() => toPixelRectangle(rectangle)).toThrow('Invalid rectangle')
+  })
+
+  it.each([
+    {
+      name: 'overflow of the right boundary',
+      rectangle: {
+        x: Number.MAX_VALUE,
+        y: 20,
+        width: Number.MAX_VALUE,
+        height: 40,
+      },
+    },
+    {
+      name: 'overflow of the bottom boundary',
+      rectangle: {
+        x: 10,
+        y: Number.MAX_VALUE,
+        width: 30,
+        height: Number.MAX_VALUE,
+      },
+    },
+    {
+      name: 'width becomes zero due to floating-point precision loss',
+      rectangle: {
+        x: 1,
+        y: 20,
+        width: Number.EPSILON / 2,
+        height: 40,
+      },
+    },
+    {
+      name: 'height becomes zero due to floating-point precision loss',
+      rectangle: {
+        x: 10,
+        y: 1,
+        width: 30,
+        height: Number.EPSILON / 2,
+      },
+    },
+  ])('throws for $name', ({ rectangle }) => {
+    // Act & Assert
+    expect(() => toPixelRectangle(rectangle)).toThrow(
+      'Invalid calculated pixel rectangle',
+    )
+  })
+
+  it('does not modify the original rectangle', () => {
+    // Arrange
+    const rectangle: Rectangle = {
+      x: 1.4,
+      y: 1.6,
+      width: 3.2,
+      height: 2.8,
+    }
+    const originalRectangle = { ...rectangle }
+
+    // Act
+    toPixelRectangle(rectangle)
+
+    // Assert
+    expect(rectangle).toEqual(originalRectangle)
+  })
+
+  it('returns a new object even if no rounding is required', () => {
+    // Arrange
+    const rectangle: Rectangle = {
+      x: 10,
+      y: 20,
+      width: 30,
+      height: 40,
+    }
+
+    // Act
+    const result = toPixelRectangle(rectangle)
+
+    // Assert
+    expect(result).toEqual(rectangle)
+    expect(result).not.toBe(rectangle)
   })
 })
