@@ -1,13 +1,23 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Redaction } from '../types/redaction'
 import type { Rectangle } from '../utils/geometry'
 import type { LoadedImage } from '../utils/loadImage'
 import { ImagePreview } from './ImagePreview'
 import { RedactionOverlay } from './RedactionOverlay'
+import { exportImage } from '../utils/exportImage'
 
 type ImageEditorProps = {
   image: LoadedImage
 }
+
+type ExportState =
+  | { status: 'editing' }
+  | { status: 'processing' }
+  | {
+      status: 'ready'
+      blob: Blob
+      url: string
+    }
 
 export function ImageEditor({ image }: ImageEditorProps) {
   const [redactions, setRedactions] = useState<Redaction[]>([])
@@ -18,7 +28,36 @@ export function ImageEditor({ image }: ImageEditorProps) {
 
   const [isInteracting, setIsInteracting] = useState(false)
 
+  const [exportState, setExportState] = useState<ExportState>({
+    status: 'editing',
+  })
+
+  const isEditing = exportState.status === 'editing'
+
+  const isMountedRef = useRef(false)
+  const exportedUrlRef = useRef<string | null>(null)
+
+  function releaseExportedUrl(urlRef: { current: string | null }): void {
+    if (urlRef.current !== null) {
+      URL.revokeObjectURL(urlRef.current)
+      urlRef.current = null
+    }
+  }
+
+  useEffect(() => {
+    isMountedRef.current = true
+
+    return () => {
+      isMountedRef.current = false
+      releaseExportedUrl(exportedUrlRef)
+    }
+  }, [])
+
   function handleRectangleComplete(rectangle: Rectangle): void {
+    if (!isEditing) {
+      return
+    }
+
     const redaction: Redaction = {
       id: crypto.randomUUID(),
       ...rectangle,
@@ -29,6 +68,10 @@ export function ImageEditor({ image }: ImageEditorProps) {
   }
 
   function handleRedactionMove(updatedRedaction: Redaction): void {
+    if (!isEditing) {
+      return
+    }
+
     setRedactions((previousRedactions) =>
       previousRedactions.map((previousRedaction) =>
         previousRedaction.id === updatedRedaction.id
@@ -39,11 +82,15 @@ export function ImageEditor({ image }: ImageEditorProps) {
   }
 
   function handleRedactionSelect(redactionId: string | null): void {
+    if (!isEditing) {
+      return
+    }
+
     setSelectedRedactionId(redactionId)
   }
 
   function handleRedactionDelete(): void {
-    if (selectedRedactionId === null || isInteracting) {
+    if (!isEditing || selectedRedactionId === null || isInteracting) {
       return
     }
 
@@ -59,30 +106,92 @@ export function ImageEditor({ image }: ImageEditorProps) {
     setIsInteracting(isActive)
   }
 
+  async function handleApplyRedactions(): Promise<void> {
+    if (!isEditing || isInteracting) {
+      return
+    }
+
+    setExportState({ status: 'processing' })
+
+    try {
+      const exportedBlob = await exportImage(image, redactions)
+
+      if (!isMountedRef.current) {
+        return
+      }
+
+      const objectUrl = URL.createObjectURL(exportedBlob)
+      exportedUrlRef.current = objectUrl
+
+      setExportState({
+        status: 'ready',
+        blob: exportedBlob,
+        url: objectUrl,
+      })
+    } catch (error) {
+      if (!isMountedRef.current) {
+        return
+      }
+
+      setExportState({ status: 'editing' })
+      console.error('Failed to export image with redactions.', error)
+    }
+  }
+
+  function handleEditRedactions(): void {
+    if (exportState.status === 'ready') {
+      releaseExportedUrl(exportedUrlRef)
+
+      setExportState({ status: 'editing' })
+    }
+  }
+
   return (
     <>
       <div className="image-editor">
-        <ImagePreview src={image.url} alt="Image preview" />
-        <RedactionOverlay
-          imageSize={{
-            width: image.width,
-            height: image.height,
-          }}
-          redactions={redactions}
-          selectedRedactionId={selectedRedactionId}
-          onRectangleComplete={handleRectangleComplete}
-          onRedactionMove={handleRedactionMove}
-          onRedactionSelect={handleRedactionSelect}
-          onInteractionChange={handleInteractionChange}
-        />
+        {exportState.status === 'ready' ? (
+          <ImagePreview src={exportState.url} alt="Exported image preview" />
+        ) : (
+          <>
+            <ImagePreview src={image.url} alt="Image preview" />
+            <RedactionOverlay
+              imageSize={{
+                width: image.width,
+                height: image.height,
+              }}
+              redactions={redactions}
+              selectedRedactionId={selectedRedactionId}
+              disabled={!isEditing}
+              onRectangleComplete={handleRectangleComplete}
+              onRedactionMove={handleRedactionMove}
+              onRedactionSelect={handleRedactionSelect}
+              onInteractionChange={handleInteractionChange}
+            />
+          </>
+        )}
       </div>
       <button
         type="button"
-        disabled={selectedRedactionId === null || isInteracting}
+        disabled={!isEditing || selectedRedactionId === null || isInteracting}
         onClick={handleRedactionDelete}
       >
         Delete selected
       </button>
+      {exportState.status === 'ready' ? (
+        <button type="button" onClick={handleEditRedactions}>
+          Edit redactions
+        </button>
+      ) : (
+        <button
+          type="button"
+          disabled={!isEditing || isInteracting}
+          onClick={handleApplyRedactions}
+        >
+          {exportState.status === 'processing'
+            ? 'Processing...'
+            : 'Apply redactions'}
+        </button>
+      )}
     </>
   )
 }
