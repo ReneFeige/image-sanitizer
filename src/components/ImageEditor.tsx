@@ -36,13 +36,7 @@ export function ImageEditor({ image }: ImageEditorProps) {
 
   const isMountedRef = useRef(false)
   const exportedUrlRef = useRef<string | null>(null)
-
-  function releaseExportedUrl(urlRef: { current: string | null }): void {
-    if (urlRef.current !== null) {
-      URL.revokeObjectURL(urlRef.current)
-      urlRef.current = null
-    }
-  }
+  const isExportingRef = useRef(false)
 
   useEffect(() => {
     isMountedRef.current = true
@@ -107,9 +101,11 @@ export function ImageEditor({ image }: ImageEditorProps) {
   }
 
   async function handleApplyRedactions(): Promise<void> {
-    if (!isEditing || isInteracting) {
+    if (!isEditing || isInteracting || isExportingRef.current) {
       return
     }
+
+    isExportingRef.current = true
 
     setExportState({ status: 'processing' })
 
@@ -135,15 +131,18 @@ export function ImageEditor({ image }: ImageEditorProps) {
 
       setExportState({ status: 'editing' })
       console.error('Failed to export image with redactions.', error)
+    } finally {
+      isExportingRef.current = false
     }
   }
 
   function handleEditRedactions(): void {
-    if (exportState.status === 'ready') {
-      releaseExportedUrl(exportedUrlRef)
-
-      setExportState({ status: 'editing' })
+    if (exportState.status !== 'ready') {
+      return
     }
+
+    releaseExportedUrl(exportedUrlRef)
+    setExportState({ status: 'editing' })
   }
 
   return (
@@ -194,4 +193,11 @@ export function ImageEditor({ image }: ImageEditorProps) {
       )}
     </>
   )
+}
+
+function releaseExportedUrl(urlRef: { current: string | null }): void {
+  if (urlRef.current !== null) {
+    URL.revokeObjectURL(urlRef.current)
+    urlRef.current = null
+  }
 }
