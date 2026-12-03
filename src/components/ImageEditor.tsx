@@ -5,6 +5,7 @@ import type { LoadedImage } from '../utils/loadImage'
 import { ImagePreview } from './ImagePreview'
 import { RedactionOverlay } from './RedactionOverlay'
 import { exportImage } from '../utils/exportImage'
+import { downloadFile } from '../utils/downloadFile'
 
 type ImageEditorProps = {
   image: LoadedImage
@@ -145,6 +146,21 @@ export function ImageEditor({ image }: ImageEditorProps) {
     setExportState({ status: 'editing' })
   }
 
+  function handleDownload(): void {
+    if (exportState.status !== 'ready') {
+      return
+    }
+
+    const blob = exportState.blob
+    const fileName = 'sanitized-image.png'
+
+    try {
+      downloadFile(blob, fileName)
+    } catch (error) {
+      console.error('Failed to download image.', error)
+    }
+  }
+
   return (
     <>
       <div className="image-editor">
@@ -191,6 +207,13 @@ export function ImageEditor({ image }: ImageEditorProps) {
             : 'Apply redactions'}
         </button>
       )}
+      <button
+        type="button"
+        disabled={exportState.status !== 'ready'}
+        onClick={handleDownload}
+      >
+        Download PNG
+      </button>
     </>
   )
 }
