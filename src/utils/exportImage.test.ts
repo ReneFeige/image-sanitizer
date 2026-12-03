@@ -32,6 +32,7 @@ describe('exportImage', () => {
     drawImage: ReturnType<typeof vi.fn>
     fillRect: ReturnType<typeof vi.fn>
     fillStyle: string
+    isContextLost?: ReturnType<typeof vi.fn<() => boolean>>
   }
 
   let canvas: HTMLCanvasElement
@@ -55,6 +56,7 @@ describe('exportImage', () => {
       drawImage: vi.fn(),
       fillRect: vi.fn(),
       fillStyle: '',
+      isContextLost: vi.fn<() => boolean>().mockReturnValue(false),
     }
 
     canvas = document.createElement('canvas')
@@ -373,6 +375,90 @@ describe('exportImage', () => {
 
       expect(context.fillRect).not.toHaveBeenCalled()
       expect(canvas.toBlob).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('canvas context loss', () => {
+    it('rejects the export if the context is lost before drawing', async () => {
+      // Arrange
+      context.isContextLost = vi.fn().mockReturnValue(true)
+
+      // Act & Assert
+      await expect(exportImage(image, [rectangle])).rejects.toThrow(
+        'Canvas context lost',
+      )
+
+      expect(context.isContextLost).toHaveBeenCalledTimes(1)
+      expect(context.drawImage).not.toHaveBeenCalled()
+      expect(context.fillRect).not.toHaveBeenCalled()
+      expect(canvas.toBlob).not.toHaveBeenCalled()
+    })
+
+    it('rejects the export if the context is lost during drawing', async () => {
+      // Arrange
+      context.isContextLost = vi
+        .fn()
+        .mockReturnValueOnce(false)
+        .mockReturnValue(true)
+
+      // Act & Assert
+      await expect(exportImage(image, [rectangle])).rejects.toThrow(
+        'Canvas context lost',
+      )
+
+      expect(context.isContextLost).toHaveBeenCalledTimes(2)
+      expect(context.drawImage).toHaveBeenCalledTimes(1)
+      expect(context.fillRect).toHaveBeenCalledTimes(1)
+      expect(canvas.toBlob).not.toHaveBeenCalled()
+    })
+
+    it('rejects the export if the context is lost before the toBlob callback completes', async () => {
+      // Arrange
+      context.isContextLost = vi
+        .fn()
+        .mockReturnValueOnce(false)
+        .mockReturnValueOnce(false)
+        .mockReturnValue(true)
+
+      vi.mocked(canvas.toBlob).mockImplementation((callback) => {
+        queueMicrotask(() => callback(pngBlob))
+      })
+
+      // Act & Assert
+      await expect(exportImage(image, [rectangle])).rejects.toThrow(
+        'Canvas context lost',
+      )
+
+      expect(context.isContextLost).toHaveBeenCalledTimes(3)
+      expect(context.drawImage).toHaveBeenCalledTimes(1)
+      expect(context.fillRect).toHaveBeenCalledTimes(1)
+      expect(canvas.toBlob).toHaveBeenCalledTimes(1)
+    })
+
+    it('exports the image if the context remains available', async () => {
+      // Act
+      const result = await exportImage(image, [rectangle])
+
+      // Assert
+      expect(context.isContextLost).toHaveBeenCalledTimes(3)
+      expect(context.drawImage).toHaveBeenCalledTimes(1)
+      expect(context.fillRect).toHaveBeenCalledTimes(1)
+      expect(canvas.toBlob).toHaveBeenCalledTimes(1)
+      expect(result).toBe(pngBlob)
+    })
+
+    it('exports the image if isContextLost is unavailable', async () => {
+      // Arrange
+      delete context.isContextLost
+
+      // Act
+      const result = await exportImage(image, [rectangle])
+
+      // Assert
+      expect(context.drawImage).toHaveBeenCalledTimes(1)
+      expect(context.fillRect).toHaveBeenCalledTimes(1)
+      expect(canvas.toBlob).toHaveBeenCalledTimes(1)
+      expect(result).toBe(pngBlob)
     })
   })
 

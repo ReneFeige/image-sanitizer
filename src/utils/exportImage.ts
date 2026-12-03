@@ -55,6 +55,10 @@ export async function exportImage(
     throw new Error('Failed to get canvas context')
   }
 
+  if (isCanvasContextLost(context)) {
+    throw new Error('Canvas context lost')
+  }
+
   context.drawImage(sourceImage, 0, 0)
 
   // Permanently overwrite the affected pixels with opaque black.
@@ -64,9 +68,18 @@ export async function exportImage(
     context.fillRect(rect.x, rect.y, rect.width, rect.height)
   }
 
+  if (isCanvasContextLost(context)) {
+    throw new Error('Canvas context lost')
+  }
+
   // Wrap the callback-based Canvas API in a Promise.
   return new Promise<Blob>((resolve, reject) => {
     canvas.toBlob((blob) => {
+      if (isCanvasContextLost(context)) {
+        reject(new Error('Canvas context lost'))
+        return
+      }
+
       if (blob && blob.size > 0 && blob.type === 'image/png') {
         resolve(blob)
       } else {
@@ -86,4 +99,8 @@ function isRectangleWithinImage(
     rectangle.x + rectangle.width <= imageSize.width &&
     rectangle.y + rectangle.height <= imageSize.height
   )
+}
+
+function isCanvasContextLost(context: CanvasRenderingContext2D): boolean {
+  return typeof context.isContextLost === 'function' && context.isContextLost()
 }
