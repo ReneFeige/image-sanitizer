@@ -6,6 +6,7 @@ import { ImagePreview } from './ImagePreview'
 import { RedactionOverlay } from './RedactionOverlay'
 import { exportImage } from '../utils/exportImage'
 import { downloadFile } from '../utils/downloadFile'
+import { copyImageToClipboard } from '../utils/copyImageToClipboard'
 
 type ImageEditorProps = {
   image: LoadedImage
@@ -33,11 +34,14 @@ export function ImageEditor({ image }: ImageEditorProps) {
     status: 'editing',
   })
 
+  const [isCopying, setIsCopying] = useState(false)
+
   const isEditing = exportState.status === 'editing'
 
   const isMountedRef = useRef(false)
   const exportedUrlRef = useRef<string | null>(null)
   const isExportingRef = useRef(false)
+  const isCopyingRef = useRef(false)
 
   useEffect(() => {
     isMountedRef.current = true
@@ -138,7 +142,7 @@ export function ImageEditor({ image }: ImageEditorProps) {
   }
 
   function handleEditRedactions(): void {
-    if (exportState.status !== 'ready') {
+    if (exportState.status !== 'ready' || isCopyingRef.current) {
       return
     }
 
@@ -158,6 +162,28 @@ export function ImageEditor({ image }: ImageEditorProps) {
       downloadFile(blob, fileName)
     } catch (error) {
       console.error('Failed to download image.', error)
+    }
+  }
+
+  async function handleCopyImageToClipboard(): Promise<void> {
+    if (exportState.status !== 'ready' || isCopyingRef.current) {
+      return
+    }
+
+    isCopyingRef.current = true
+    setIsCopying(true)
+
+    try {
+      await copyImageToClipboard(exportState.blob)
+      console.log('Image copied to clipboard.')
+    } catch (error) {
+      console.error('Failed to copy image to clipboard.', error)
+    } finally {
+      isCopyingRef.current = false
+
+      if (isMountedRef.current) {
+        setIsCopying(false)
+      }
     }
   }
 
@@ -193,7 +219,11 @@ export function ImageEditor({ image }: ImageEditorProps) {
         Delete selected
       </button>
       {exportState.status === 'ready' ? (
-        <button type="button" onClick={handleEditRedactions}>
+        <button
+          type="button"
+          disabled={isCopying}
+          onClick={handleEditRedactions}
+        >
           Edit redactions
         </button>
       ) : (
@@ -213,6 +243,13 @@ export function ImageEditor({ image }: ImageEditorProps) {
         onClick={handleDownload}
       >
         Download PNG
+      </button>
+      <button
+        type="button"
+        disabled={exportState.status !== 'ready' || isCopying}
+        onClick={handleCopyImageToClipboard}
+      >
+        {isCopying ? 'Copying...' : 'Copy image'}
       </button>
     </>
   )
