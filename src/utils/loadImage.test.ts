@@ -62,6 +62,28 @@ describe('loadImage', () => {
     expect(revokeObjectURL).not.toHaveBeenCalled()
   })
 
+  it('revokes the object URL when image construction fails', async () => {
+    // Arrange
+    const error = new Error('Image construction failed')
+
+    vi.mocked(Image).mockImplementation(function () {
+      throw error
+    })
+
+    // Act
+    const promise = loadImage(file)
+
+    // Assert
+    await expect(promise).rejects.toBe(error)
+
+    expect(createObjectURL).toHaveBeenCalledTimes(1)
+    expect(createObjectURL).toHaveBeenCalledWith(file)
+    expect(Image).toHaveBeenCalledTimes(1)
+    expect(revokeObjectURL).toHaveBeenCalledTimes(1)
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:test-image')
+    expect(decode).not.toHaveBeenCalled()
+  })
+
   it('revokes the object URL when decoding fails', async () => {
     // Arrange
     decode.mockRejectedValue(new Error('Decoding failed'))
