@@ -21,6 +21,11 @@ type ExportState =
       url: string
     }
 
+type Feedback = {
+  type: 'success' | 'error'
+  message: string
+}
+
 export function ImageEditor({ image }: ImageEditorProps) {
   const [redactions, setRedactions] = useState<Redaction[]>([])
 
@@ -35,6 +40,8 @@ export function ImageEditor({ image }: ImageEditorProps) {
   })
 
   const [isCopying, setIsCopying] = useState(false)
+
+  const [feedback, setFeedback] = useState<Feedback | null>(null)
 
   const isEditing = exportState.status === 'editing'
 
@@ -110,6 +117,8 @@ export function ImageEditor({ image }: ImageEditorProps) {
       return
     }
 
+    setFeedback(null)
+
     isExportingRef.current = true
 
     setExportState({ status: 'processing' })
@@ -135,6 +144,11 @@ export function ImageEditor({ image }: ImageEditorProps) {
       }
 
       setExportState({ status: 'editing' })
+      setFeedback({
+        type: 'error',
+        message: 'Failed to apply redactions. Please try again.',
+      })
+
       console.error('Failed to export image with redactions.', error)
     } finally {
       isExportingRef.current = false
@@ -146,6 +160,8 @@ export function ImageEditor({ image }: ImageEditorProps) {
       return
     }
 
+    setFeedback(null)
+
     releaseExportedUrl(exportedUrlRef)
     setExportState({ status: 'editing' })
   }
@@ -155,12 +171,23 @@ export function ImageEditor({ image }: ImageEditorProps) {
       return
     }
 
+    setFeedback(null)
+
     const blob = exportState.blob
     const fileName = 'sanitized-image.png'
 
     try {
       downloadFile(blob, fileName)
+
+      setFeedback({
+        type: 'success',
+        message: 'Image download started.',
+      })
     } catch (error) {
+      setFeedback({
+        type: 'error',
+        message: 'Failed to download image. Please try again.',
+      })
       console.error('Failed to download image.', error)
     }
   }
@@ -170,13 +197,30 @@ export function ImageEditor({ image }: ImageEditorProps) {
       return
     }
 
+    setFeedback(null)
+
     isCopyingRef.current = true
     setIsCopying(true)
 
     try {
       await copyImageToClipboard(exportState.blob)
+
+      if (!isMountedRef.current) {
+        return
+      }
+
+      setFeedback({ type: 'success', message: 'Image copied to clipboard.' })
       console.log('Image copied to clipboard.')
     } catch (error) {
+      if (!isMountedRef.current) {
+        return
+      }
+
+      setFeedback({
+        type: 'error',
+        message:
+          'Failed to copy image to clipboard. You can download the image instead.',
+      })
       console.error('Failed to copy image to clipboard.', error)
     } finally {
       isCopyingRef.current = false
@@ -251,6 +295,14 @@ export function ImageEditor({ image }: ImageEditorProps) {
       >
         {isCopying ? 'Copying...' : 'Copy image'}
       </button>
+      {feedback && (
+        <p
+          className={`feedback feedback--${feedback.type}`}
+          role={feedback.type === 'error' ? 'alert' : 'status'}
+        >
+          {feedback.message}
+        </p>
+      )}
     </>
   )
 }
