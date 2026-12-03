@@ -16,6 +16,7 @@ type RedactionOverlayProps = {
   imageSize: Size
   redactions: Redaction[]
   selectedRedactionId: string | null
+  disabled: boolean
   onRectangleComplete: (rectangle: Rectangle) => void
   onRedactionMove: (redaction: Redaction) => void
   onRedactionSelect: (redactionId: string | null) => void
@@ -47,6 +48,7 @@ export function RedactionOverlay({
   selectedRedactionId,
   onRedactionSelect,
   onInteractionChange,
+  disabled,
 }: RedactionOverlayProps) {
   const interactionSessionRef = useRef<InteractionSession | null>(null)
 
@@ -71,7 +73,7 @@ export function RedactionOverlay({
   }
 
   function handlePointerDown(event: PointerEvent<HTMLDivElement>) {
-    if (interactionSessionRef.current) {
+    if (disabled || interactionSessionRef.current) {
       return
     }
 
@@ -121,6 +123,14 @@ export function RedactionOverlay({
   function handlePointerMove(event: PointerEvent<HTMLDivElement>) {
     const session = interactionSessionRef.current
 
+    if (disabled) {
+      if (session?.pointerId === event.pointerId) {
+        resetInteractionSession(event)
+      }
+
+      return
+    }
+
     if (!session) {
       try {
         setCursor(getHoverCursor(getImagePoint(event)))
@@ -168,6 +178,11 @@ export function RedactionOverlay({
     const session = interactionSessionRef.current
 
     if (!session || session.pointerId !== event.pointerId) {
+      return
+    }
+
+    if (disabled) {
+      resetInteractionSession(event)
       return
     }
 
@@ -289,7 +304,7 @@ export function RedactionOverlay({
   return (
     <div
       className="redaction-overlay"
-      style={{ cursor }}
+      style={{ cursor: disabled ? 'default' : cursor }}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
@@ -300,14 +315,16 @@ export function RedactionOverlay({
         <RedactionRectangle
           key={redaction.id}
           rectangle={
-            movingRedaction?.id === redaction.id ? movingRedaction : redaction
+            !disabled && movingRedaction?.id === redaction.id
+              ? movingRedaction
+              : redaction
           }
           imageSize={imageSize}
-          isSelected={selectedRedactionId === redaction.id}
+          isSelected={!disabled && selectedRedactionId === redaction.id}
         />
       ))}
 
-      {draftRectangle && (
+      {!disabled && draftRectangle && (
         <RedactionRectangle
           rectangle={draftRectangle}
           imageSize={imageSize}

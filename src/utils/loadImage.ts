@@ -6,9 +6,10 @@ export type LoadedImage = {
 
 export async function loadImage(file: File): Promise<LoadedImage> {
   const url = URL.createObjectURL(file)
-  const image = new Image()
 
   try {
+    const image = new Image()
+
     image.src = url
     await image.decode()
 

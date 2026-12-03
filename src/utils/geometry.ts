@@ -144,3 +144,27 @@ export function isPointInRectangle(
     point.y <= rectangle.y + rectangle.height
   )
 }
+
+export function toPixelRectangle(rectangle: Rectangle): Rectangle {
+  if (!isValidPoint(rectangle) || !isValidSize(rectangle)) {
+    throw new Error('Invalid rectangle')
+  }
+
+  const minX = Math.floor(rectangle.x)
+  const minY = Math.floor(rectangle.y)
+  const maxX = Math.ceil(rectangle.x + rectangle.width)
+  const maxY = Math.ceil(rectangle.y + rectangle.height)
+
+  const pixelRectangle: Rectangle = {
+    x: minX,
+    y: minY,
+    width: maxX - minX,
+    height: maxY - minY,
+  }
+
+  if (!isValidPoint(pixelRectangle) || !isValidSize(pixelRectangle)) {
+    throw new Error('Invalid calculated pixel rectangle')
+  }
+
+  return pixelRectangle
+}
