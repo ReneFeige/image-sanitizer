@@ -21,6 +21,13 @@ body {
   height: auto;
 }
 
+.image-preview--loading {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
 .redaction-overlay {
   position: absolute;
   inset: 0;
