@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import type { SyntheticEvent } from 'react'
 import type { Redaction } from '../types/redaction'
 import type { Rectangle } from '../utils/geometry'
 import type { LoadedImage } from '../utils/loadImage'
@@ -15,6 +16,11 @@ type ImageEditorProps = {
 type ExportState =
   | { status: 'editing' }
   | { status: 'processing' }
+  | {
+      status: 'loading-preview'
+      blob: Blob
+      url: string
+    }
   | {
       status: 'ready'
       blob: Blob
@@ -134,7 +140,7 @@ export function ImageEditor({ image }: ImageEditorProps) {
       exportedUrlRef.current = objectUrl
 
       setExportState({
-        status: 'ready',
+        status: 'loading-preview',
         blob: exportedBlob,
         url: objectUrl,
       })
@@ -153,6 +159,71 @@ export function ImageEditor({ image }: ImageEditorProps) {
     } finally {
       isExportingRef.current = false
     }
+  }
+
+  async function handlePreviewLoad(
+    event: SyntheticEvent<HTMLImageElement>,
+  ): Promise<void> {
+    if (exportState.status !== 'loading-preview') {
+      return
+    }
+
+    const previewImage = event.currentTarget
+    const { blob, url } = exportState
+
+    try {
+      await previewImage.decode()
+
+      if (!isMountedRef.current || exportedUrlRef.current !== url) {
+        return
+      }
+
+      if (
+        previewImage.naturalWidth !== image.width ||
+        previewImage.naturalHeight !== image.height
+      ) {
+        throw new Error('Exported preview dimensions do not match')
+      }
+
+      setExportState({
+        status: 'ready',
+        blob,
+        url,
+      })
+    } catch (error) {
+      handlePreviewFailure(url, error)
+    }
+  }
+
+  function handlePreviewError(): void {
+    if (
+      exportState.status !== 'loading-preview' &&
+      exportState.status !== 'ready'
+    ) {
+      return
+    }
+
+    handlePreviewFailure(
+      exportState.url,
+      new Error('Failed to load exported image preview'),
+    )
+  }
+
+  function handlePreviewFailure(url: string, error: unknown): void {
+    if (!isMountedRef.current || exportedUrlRef.current !== url) {
+      return
+    }
+
+    releaseExportedUrl(exportedUrlRef)
+
+    setExportState({ status: 'editing' })
+
+    setFeedback({
+      type: 'error',
+      message: 'Failed to load image preview. Please try again.',
+    })
+
+    console.error('Failed to load exported image preview.', error)
   }
 
   function handleEditRedactions(): void {
@@ -234,9 +305,7 @@ export function ImageEditor({ image }: ImageEditorProps) {
   return (
     <>
       <div className="image-editor">
-        {exportState.status === 'ready' ? (
-          <ImagePreview src={exportState.url} alt="Exported image preview" />
-        ) : (
+        {exportState.status !== 'ready' && (
           <>
             <ImagePreview src={image.url} alt="Image preview" />
             <RedactionOverlay
@@ -253,6 +322,22 @@ export function ImageEditor({ image }: ImageEditorProps) {
               onInteractionChange={handleInteractionChange}
             />
           </>
+        )}
+
+        {(exportState.status === 'loading-preview' ||
+          exportState.status === 'ready') && (
+          <ImagePreview
+            key={exportState.url}
+            src={exportState.url}
+            alt="Exported image preview"
+            className={
+              exportState.status === 'loading-preview'
+                ? 'image-preview--loading'
+                : undefined
+            }
+            onLoad={handlePreviewLoad}
+            onError={handlePreviewError}
+          />
         )}
       </div>
       <button
@@ -276,9 +361,7 @@ export function ImageEditor({ image }: ImageEditorProps) {
           disabled={!isEditing || isInteracting}
           onClick={handleApplyRedactions}
         >
-          {exportState.status === 'processing'
-            ? 'Processing...'
-            : 'Apply redactions'}
+          {isEditing ? 'Apply redactions' : 'Processing...'}
         </button>
       )}
       <button
