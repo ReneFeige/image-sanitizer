@@ -43,7 +43,7 @@ describe('toImagePoint', () => {
         point: defaultPoint,
         displayedSize: originalSize,
         imageSize: originalSize,
-        expected: { x: 101, y: 200 },
+        expected: { x: 100, y: 200 },
       },
       {
         name: 'scales coordinates when image is larger than display',
