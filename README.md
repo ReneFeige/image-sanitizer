@@ -6,11 +6,13 @@ Users can redact selected areas of an image and export the sanitized result with
 
 All image processing takes place locally in the browser. Images are never uploaded to a server.
 
-## Live Demo
+## Deployment
 
-**Coming soon.**
+A publicly accessible live demo is not currently planned.
 
-A publicly accessible version is planned. The application will be continuously deployed as development progresses.
+The application will be deployed to a private, access-restricted environment. Continuous integration and continuous deployment (CI/CD) remain integral parts of the project.
+
+The application can be built and run locally by following the instructions in the Getting Started section.
 
 ## Features
 
@@ -140,7 +142,7 @@ The application is currently primarily designed for desktop browsers.
 
 ### Planned
 
-- Public deployment
+- Private, access-restricted deployment
 - Automated CI/CD with GitHub Actions
 - User interface and usability improvements
 - Component and integration tests
@@ -165,6 +167,6 @@ The source code is publicly available for transparency and review.
 
 All rights to the original project code are reserved. No open-source license is currently granted.
 
-The publicly hosted application, once available, is free to use.
-
 Third-party dependencies remain subject to their respective licenses.
+
+Third-party license information is automatically generated during the production build and written to `dist/THIRD_PARTY_LICENSES.md`.
